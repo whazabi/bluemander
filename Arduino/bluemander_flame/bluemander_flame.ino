@@ -64,10 +64,11 @@ class BatteryCallback : public BLECharacteristicCallbacks {
 };
 
 void flicker(uint16_t* hue, uint8_t* colorValue) {
-  int flicker = random(0, 55);
+  uint8_t maxFlicker = min<uint8_t>(*colorValue, 55);
+  uint8_t flicker = random(0, maxFlicker);
   *hue -= flicker * 86;
   if (*hue > 21846) *hue = 0; //unsigned int underflow repair
-  if (*colorValue == 255) *colorValue -= flicker;
+  *colorValue -= flicker;
 }
 
 
