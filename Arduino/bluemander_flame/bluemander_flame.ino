@@ -21,8 +21,8 @@ uint16_t hue = 21846; //HSV: 65536/3 = GREEN
 #define NUM_PIXELS 1
 #define PIN_FLAME 4 //QTPY_ESP32C3 A0; XIAO_ESP32S3 D3
 
-Adafruit_NeoPixel* pFlamePixel = new Adafruit_NeoPixel(NUM_PIXELS, PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);
-//Adafruit_NeoPixel* pOnboardPixel = new Adafruit_NeoPixel(NUM_PIXELS, PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);
+Adafruit_NeoPixel* pFlamePixel = new Adafruit_NeoPixel(NUM_PIXELS, PIN_FLAME, NEO_GRB + NEO_KHZ800);
+Adafruit_NeoPixel* pOnboardPixel = new Adafruit_NeoPixel(NUM_PIXELS, PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);
 
 
 class MyServerCallbacks: public BLEServerCallbacks {
@@ -117,7 +117,9 @@ void setup() {
   //setup NeoPixel
   /***************************************************************/
   pFlamePixel->begin();
-  pFlamePixel->setBrightness(80);
+  pFlamePixel->setBrightness(200);
+  pOnboardPixel->begin();
+  pOnboardPixel->setBrightness(80);
 }
 
 void loop() {
@@ -132,6 +134,8 @@ void loop() {
       uint32_t rgbColor = pFlamePixel->ColorHSV(tempHue, 255, tempValue);
       pFlamePixel->setPixelColor(0, rgbColor);
       pFlamePixel->show();
+      pOnboardPixel->setPixelColor(0, rgbColor);
+      pOnboardPixel->show();
       delay(random(13, 128)); // bluetooth stack will go into congestion, if too many packets are sent, in 6 hours test i was able to go as low as 3ms
     }
     // disconnecting
@@ -142,9 +146,13 @@ void loop() {
         oldDeviceConnected = deviceConnected;
         pFlamePixel->setPixelColor(0, 255, 255, 255);
         pFlamePixel->show();
+        pOnboardPixel->setPixelColor(0, 255, 255, 255);
+        pOnboardPixel->show();
         delay(500);
         pFlamePixel->setPixelColor(0, 0, 0, 0);
+        pOnboardPixel->setPixelColor(0, 0, 0, 0);
         pFlamePixel->show();
+        pOnboardPixel->show();
         delay(500);
     }
     // connecting
@@ -155,9 +163,13 @@ void loop() {
     else {
         pFlamePixel->setPixelColor(0, 255, 255, 255);
         pFlamePixel->show();
+        pOnboardPixel->setPixelColor(0, 255, 255, 255);
+        pOnboardPixel->show();
         delay(500);
         pFlamePixel->setPixelColor(0, 0, 0, 0);
+        pOnboardPixel->setPixelColor(0, 0, 0, 0);
         pFlamePixel->show();
+        pOnboardPixel->show();
         delay(500);
     }
 }
