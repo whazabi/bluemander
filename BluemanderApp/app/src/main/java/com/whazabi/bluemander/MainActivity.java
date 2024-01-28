@@ -31,6 +31,7 @@ import android.bluetooth.BluetoothDevice;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.ListView;
 
@@ -68,7 +69,23 @@ public class MainActivity extends AppCompatActivity implements Toolbar.OnMenuIte
         setSupportActionBar(m_toolbar);
         m_toolbar.setOnMenuItemClickListener(this);
         m_deviceList = findViewById(R.id.device_list);
-        m_deviceList.setVisibility(View.INVISIBLE);
+        m_deviceList.setVisibility(View.VISIBLE);
+        m_deviceList.setAdapter(m_btDeviceListAdapter);
+        m_deviceList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                final BluetoothDevice device = m_btDeviceListAdapter.getDevice(position);
+                if (device == null) return;
+                final Intent intent = new Intent(getApplicationContext(), DeviceConnectActivity.class);
+                intent.putExtra(DeviceConnectActivity.EXTRAS_DEVICE_NAME, device.getName());
+                intent.putExtra(DeviceConnectActivity.EXTRAS_DEVICE_ADDRESS, device.getAddress());
+                if (m_btScanning) {
+                    m_btScanner.stopScan(m_btScanCallback);
+                    m_btScanning = false;
+                }
+                startActivity(intent);
+            }
+        });
         m_handler = new Handler();
 
         if(!getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) {
@@ -237,8 +254,8 @@ public class MainActivity extends AppCompatActivity implements Toolbar.OnMenuIte
             if (convertView == null) {
                 convertView = m_inflator.inflate(R.layout.listitem_device, null);
                 viewHolder = new ViewHolder();
-                viewHolder.deviceAddress = (TextView) convertView.findViewById(R.id.device_name);
-                viewHolder.deviceName = (TextView) convertView.findViewById(R.id.device_address);
+                viewHolder.deviceAddress = (TextView) convertView.findViewById(R.id.device_address);
+                viewHolder.deviceName = (TextView) convertView.findViewById(R.id.device_name);
                 convertView.setTag(viewHolder);
             } else {
                 viewHolder = (ViewHolder) convertView.getTag();
@@ -262,6 +279,7 @@ public class MainActivity extends AppCompatActivity implements Toolbar.OnMenuIte
         @Override
         public void onScanResult(int callbackType, ScanResult result) {
             super.onScanResult(callbackType, result);
+            System.out.println("Found device: " + result.getScanRecord().getDeviceName() + "\n");
             m_btDeviceListAdapter.addDevice(result.getDevice());
             m_btDeviceListAdapter.notifyDataSetChanged();
         }
