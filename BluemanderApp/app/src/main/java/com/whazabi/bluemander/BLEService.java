@@ -22,7 +22,6 @@ import android.util.Log;
 import android.content.Intent;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 public class BLEService extends Service {
 
@@ -46,12 +45,12 @@ public class BLEService extends Service {
             "com.example.bluetooth.le.ACTION_GATT_SERVICES_DISCOVERED";
     public final static String ACTION_DATA_AVAILABLE =
             "com.example.bluetooth.le.ACTION_DATA_AVAILABLE";
-    public final static String ACTION_DATA_TRANSFER =
-            "com.example.bluetooth.le.ACTION_DATA_TRANSFER";
+    public final static String ACTION_DATA_SEND =
+            "com.example.bluetooth.le.ACTION_DATA_SEND";
     public final static String EXTRA_DATA =
             "com.example.bluetooth.le.EXTRA_DATA";
     public final static UUID UUID_BATTERY_LOAD =
-            UUID.fromString(BluemanderAttributes.BATTERY_VALUE);
+            UUID.fromString(BluemanderAttributes.BATTERY_LEVEL);
 
     private final BluetoothGattCallback m_gattCallback = new BluetoothGattCallback() {
         @SuppressLint("MissingPermission")
@@ -87,20 +86,21 @@ public class BLEService extends Service {
         @Override
         public void onCharacteristicRead(@NonNull BluetoothGatt gatt, @NonNull BluetoothGattCharacteristic characteristic, @NonNull byte[] value, int status) {
             if (status == BluetoothGatt.GATT_SUCCESS) {
-                broadcastUpdate(ACTION_DATA_AVAILABLE, characteristic);
+                broadcastUpdate(ACTION_DATA_AVAILABLE, characteristic, value);
             }
         }
 
         @Override
         public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
             if (status == BluetoothGatt.GATT_SUCCESS) {
-                broadcastUpdate(ACTION_DATA_TRANSFER, characteristic);
+                Log.d(TAG, "sent battery level successfully");
             }
+            Log.d(TAG, "sent battery level was not successfull");
         }
 
         @Override
         public void onCharacteristicChanged(@NonNull BluetoothGatt gatt, @NonNull BluetoothGattCharacteristic characteristic, @NonNull byte[] value) {
-            broadcastUpdate(ACTION_DATA_AVAILABLE, characteristic);
+            broadcastUpdate(ACTION_DATA_AVAILABLE, characteristic, value);
         }
     };
 
@@ -109,24 +109,27 @@ public class BLEService extends Service {
         sendBroadcast(intent);
     }
 
-    private void broadcastUpdate(final String action, final BluetoothGattCharacteristic characteristic) {
+    private void broadcastUpdate(final String action, final BluetoothGattCharacteristic characteristic, @NonNull byte[] value) {
         final Intent intent = new Intent(action);
-
         if (UUID_BATTERY_LOAD.equals(characteristic.getUuid())) {
             int flag = characteristic.getProperties();
             int format = BluetoothGattCharacteristic.FORMAT_UINT8;
-
-            final int batteryValue = characteristic.getIntValue(format, 1);
-            Log.d(TAG, String.format("Received battery value: %d", batteryValue));
-            intent.putExtra(EXTRA_DATA, String.valueOf(batteryValue));
+            if (value != null && value.length > 0) {
+               /* final StringBuilder stringBuilder = new StringBuilder(value.length);
+                for (byte byteChar : value) {
+                    stringBuilder.append(String.format("%02X", byteChar));
+                }*/
+                final int batLevel = (int) value[0];
+                Log.d(TAG, "Received battery level: " + batLevel);
+                intent.putExtra(EXTRA_DATA, String.valueOf(batLevel));
+            }
         } else {
-            final byte[] data = characteristic.getValue();
-            if (data != null && data.length > 0) {
-                final StringBuilder stringBuilder = new StringBuilder(data.length);
-                for (byte byteChar : data) {
+            if (value != null && value.length > 0) {
+                final StringBuilder stringBuilder = new StringBuilder(value.length);
+                for (byte byteChar : value) {
                     stringBuilder.append(String.format("%02X", byteChar));
                 }
-                intent.putExtra(EXTRA_DATA, new String(data) + "\n" + stringBuilder.toString());
+                intent.putExtra(EXTRA_DATA, new String(value) + "\n" + stringBuilder.toString());
             }
         }
         sendBroadcast(intent);
@@ -189,7 +192,7 @@ public class BLEService extends Service {
             Log.w(TAG, "Device not found. Unable to connect");
             return false;
         }
-        m_btGatt = device.connectGatt(this, false, m_gattCallback);
+        m_btGatt = device.connectGatt(this, true, m_gattCallback);
         Log.d(TAG, "trying to create a new connection");
         m_btDeviceAddress = address;
         m_connectionState = STATE_CONNECTING;
@@ -224,20 +227,20 @@ public class BLEService extends Service {
     }
 
     @SuppressLint("MissingPermission")
-    public void writeCharacteristic(BluetoothGattCharacteristic characteristic, byte[] data, int format) {
-        if (m_btAdapter == null | m_btGatt == null) {
+    public void writeCharacteristic(BluetoothGattCharacteristic characteristic, byte[] data, int type) {
+        Log.d(TAG, "Writing characteristic: " + characteristic.getUuid() + " value: " + data[0]);
+        if (m_btAdapter == null || m_btGatt == null) {
             Log.w(TAG, "Bluetoothadapter not initialized");
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            m_btGatt.writeCharacteristic(characteristic, data, format);
+            Log.d(TAG, "writeCharacteristic returned: " + m_btGatt.writeCharacteristic(characteristic, data, type));
         }
     }
 
 
-    public List<BluetoothGattService> getSuppertedGattServices() {
+    public List<BluetoothGattService> getSupportedGattServices() {
         if (m_btGatt == null) return null;
-
         return m_btGatt.getServices();
     }
 };

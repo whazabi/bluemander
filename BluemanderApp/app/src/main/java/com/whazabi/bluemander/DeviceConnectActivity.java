@@ -48,6 +48,8 @@ public class DeviceConnectActivity extends AppCompatActivity {
     private BLEService m_bleService;
     private ArrayList<ArrayList<BluetoothGattCharacteristic>> m_gattCharacteristics =
             new ArrayList<ArrayList<BluetoothGattCharacteristic>>();
+    private BluetoothGattCharacteristic m_batLevelChara;
+    private BluetoothGattService m_bluemanderService;
     private boolean m_connected = false;
 
     private final String LIST_NAME = "NAME";
@@ -84,10 +86,21 @@ public class DeviceConnectActivity extends AppCompatActivity {
                 invalidateOptionsMenu();
                 clearUI();
             } else if (BLEService.ACTION_GATT_SERVICES_DISCOVERED.equals(action)) {
-                displayGattServices(m_bleService.getSuppertedGattServices());
+                displayGattServices(m_bleService.getSupportedGattServices());
             } else if (BLEService.ACTION_DATA_AVAILABLE.equals(action)) {
                 displayData(intent.getStringExtra(BLEService.EXTRA_DATA));
             }
+        }
+    };
+
+    private final BroadcastReceiver m_batUpdateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            int level = intent.getIntExtra("level", 0);
+            byte[] data  = new byte[1];
+            data[0] = (byte)level;
+            Log.d(TAG, "Current battery level: " + level);
+            m_bleService.writeCharacteristic(m_batLevelChara, data, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
         }
     };
 
@@ -101,9 +114,13 @@ public class DeviceConnectActivity extends AppCompatActivity {
                         if((charProp | BluetoothGattCharacteristic.PROPERTY_READ) >0  ) {
                             m_bleService.readCharacteristic(characteristic);
                         }
-                        if ((charProp | BluetoothGattCharacteristic.PROPERTY_NOTIFY) > 0) {
-
-                        }
+              /*        if ((charProp | BluetoothGattCharacteristic.PROPERTY_WRITE) > 0) {
+                            byte batValue = (byte) 35;
+                            byte[] data =  new byte[1];
+                            data[0] = batValue;
+                            Log.d(TAG, "batValue: " + batValue);
+                            m_bleService.writeCharacteristic(characteristic, data, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
+                        }*/
                         return true;
                     }
                     return false;
@@ -142,7 +159,7 @@ public class DeviceConnectActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if(Build.VERSION.SDK_INT >= 33)
-            getApplicationContext().registerReceiver(m_gattUpdateReceiver, makeGattUpdateIntentFilter(), RECEIVER_NOT_EXPORTED);
+            getApplicationContext().registerReceiver(m_gattUpdateReceiver, makeGattUpdateIntentFilter(), RECEIVER_EXPORTED);
         else
             getApplicationContext().registerReceiver(m_gattUpdateReceiver, makeGattUpdateIntentFilter());
         if (m_bleService != null) {
@@ -154,7 +171,7 @@ public class DeviceConnectActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        unregisterReceiver(m_gattUpdateReceiver);
+        //unregisterReceiver(m_gattUpdateReceiver);
     }
 
     @Override
@@ -222,6 +239,9 @@ public class DeviceConnectActivity extends AppCompatActivity {
             currentServiceData.put(LIST_NAME, BluemanderAttributes.lookup(uuid, unknownServiceString));
             currentServiceData.put(LIST_UUID, uuid);
             gattServiceData.add(currentServiceData);
+            if(BluemanderAttributes.BLUEMANDER_SERVICE.equals(uuid)) {
+                m_bluemanderService = gattService;
+            }
 
             ArrayList<HashMap<String, String>> gattCharGroupData = new ArrayList<HashMap<String, String>>();
             List<BluetoothGattCharacteristic> gattCharacteristics = gattService.getCharacteristics();
@@ -234,6 +254,9 @@ public class DeviceConnectActivity extends AppCompatActivity {
                 currentCharData.put(LIST_NAME, BluemanderAttributes.lookup(uuid, unknownCharString));
                 currentCharData.put(LIST_UUID, uuid);
                 gattCharGroupData.add(currentCharData);
+                if(BluemanderAttributes.BATTERY_LEVEL.equals(uuid)) {
+                    m_batLevelChara = gattCharacteristic;
+                }
             }
             m_gattCharacteristics.add(charas);
             gattCharData.add(gattCharGroupData);
