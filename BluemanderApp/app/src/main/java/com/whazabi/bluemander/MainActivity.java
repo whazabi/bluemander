@@ -1,6 +1,7 @@
 package com.whazabi.bluemander;
 
 import android.Manifest;
+
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultCallback;
 import androidx.activity.result.ActivityResultLauncher;
@@ -8,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
-import androidx.recyclerview.widget.RecyclerView;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -22,6 +22,8 @@ import android.content.DialogInterface;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -41,15 +43,12 @@ import android.content.Intent;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import org.w3c.dom.Text;
-
 
 public class MainActivity extends AppCompatActivity implements Toolbar.OnMenuItemClickListener {
 
     private BleDeviceListAdapter m_btDeviceListAdapter;
     Toolbar m_toolbar;
     ListView m_deviceList;
-    private BluetoothManager m_btManager;
     private BluetoothAdapter m_btAdapter;
     private BluetoothLeScanner m_btScanner;
     private final static int REQUEST_ENABLE_BIT = 1;
@@ -72,6 +71,7 @@ public class MainActivity extends AppCompatActivity implements Toolbar.OnMenuIte
         m_deviceList.setVisibility(View.VISIBLE);
         m_deviceList.setAdapter(m_btDeviceListAdapter);
         m_deviceList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @SuppressLint("MissingPermission")
             @Override
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 final BluetoothDevice device = m_btDeviceListAdapter.getDevice(position);
@@ -86,7 +86,7 @@ public class MainActivity extends AppCompatActivity implements Toolbar.OnMenuIte
                 startActivity(intent);
             }
         });
-        m_handler = new Handler();
+        m_handler = new Handler(Looper.getMainLooper());
 
         if(!getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) {
             Toast.makeText(this, "Bluetooth LE is not supported by this device", Toast.LENGTH_SHORT).show();
@@ -210,18 +210,20 @@ public class MainActivity extends AppCompatActivity implements Toolbar.OnMenuIte
     }
 
     private class BleDeviceListAdapter extends BaseAdapter {
-        private ArrayList<BluetoothDevice> m_btDevices;
-        private LayoutInflater m_inflator;
+        private final ArrayList<BluetoothDevice> m_btDevices;
+        private final LayoutInflater m_inflator;
 
         public BleDeviceListAdapter() {
             super();
-            m_btDevices = new ArrayList<BluetoothDevice>();
+            m_btDevices = new ArrayList<>();
             m_inflator = MainActivity.this.getLayoutInflater();
         }
 
+        @SuppressLint("MissingPermission")
         public void addDevice(BluetoothDevice device) {
-            if (!m_btDevices.contains(device)) {
-                m_btDevices.add(device);
+            if (!m_btDevices.contains(device) && device.getName() != null) {
+                if (device.getName().equals("Bluemander"))
+                    m_btDevices.add(device);
             }
         }
 
@@ -249,13 +251,14 @@ public class MainActivity extends AppCompatActivity implements Toolbar.OnMenuIte
         }
 
         @Override
+        @SuppressLint({"MissingPermission", "InflateParams"})
         public View getView(int position, View convertView, ViewGroup parent) {
             ViewHolder viewHolder;
             if (convertView == null) {
                 convertView = m_inflator.inflate(R.layout.listitem_device, null);
                 viewHolder = new ViewHolder();
-                viewHolder.deviceAddress = (TextView) convertView.findViewById(R.id.device_address);
-                viewHolder.deviceName = (TextView) convertView.findViewById(R.id.device_name);
+                viewHolder.deviceAddress = convertView.findViewById(R.id.device_address);
+                viewHolder.deviceName = convertView.findViewById(R.id.device_name);
                 convertView.setTag(viewHolder);
             } else {
                 viewHolder = (ViewHolder) convertView.getTag();
@@ -266,7 +269,7 @@ public class MainActivity extends AppCompatActivity implements Toolbar.OnMenuIte
             if (deviceName != null && deviceName.length() > 0) {
                 viewHolder.deviceName.setText(deviceName);
             } else {
-                viewHolder.deviceName.setText("unknown_device");
+                viewHolder.deviceName.setText(R.string.unknown_device);
             }
             viewHolder.deviceAddress.setText(device.getAddress());
 
@@ -275,11 +278,10 @@ public class MainActivity extends AppCompatActivity implements Toolbar.OnMenuIte
 
     }
 
-    private ScanCallback m_btScanCallback = new ScanCallback() {
+    private final ScanCallback m_btScanCallback = new ScanCallback() {
         @Override
         public void onScanResult(int callbackType, ScanResult result) {
             super.onScanResult(callbackType, result);
-            System.out.println("Found device: " + result.getScanRecord().getDeviceName() + "\n");
             m_btDeviceListAdapter.addDevice(result.getDevice());
             m_btDeviceListAdapter.notifyDataSetChanged();
         }
@@ -296,6 +298,7 @@ public class MainActivity extends AppCompatActivity implements Toolbar.OnMenuIte
                 public void onActivityResult(ActivityResult o) {
                     if(o.getResultCode() == Activity.RESULT_OK) {
                         Intent data = o.getData();
+                        Log.d("ResultLauncher", "returned intent data: " + data);
                     }
                 }
             });

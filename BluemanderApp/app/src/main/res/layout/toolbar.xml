@@ -8,3 +8,5 @@
     android:theme="@style/ThemeOverlay.AppCompat.Dark">
 
 </androidx.appcompat.widget.Toolbar>
+
+    <!--android:layout_height="?attr/actionBarSize"-->
