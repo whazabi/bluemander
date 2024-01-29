@@ -49,8 +49,6 @@ public class BLEService extends Service {
             "com.example.bluetooth.le.ACTION_DATA_SEND";
     public final static String EXTRA_DATA =
             "com.example.bluetooth.le.EXTRA_DATA";
-    public final static UUID UUID_BATTERY_LOAD =
-            UUID.fromString(BluemanderAttributes.BATTERY_LEVEL);
 
     private final BluetoothGattCallback m_gattCallback = new BluetoothGattCallback() {
         @SuppressLint("MissingPermission")
@@ -94,8 +92,9 @@ public class BLEService extends Service {
         public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 Log.d(TAG, "sent battery level successfully");
+            } else {
+                Log.d(TAG, "sent battery level was not successfull");
             }
-            Log.d(TAG, "sent battery level was not successfull");
         }
 
         @Override
@@ -111,14 +110,10 @@ public class BLEService extends Service {
 
     private void broadcastUpdate(final String action, final BluetoothGattCharacteristic characteristic, @NonNull byte[] value) {
         final Intent intent = new Intent(action);
-        if (UUID_BATTERY_LOAD.equals(characteristic.getUuid())) {
+        if (BluemanderAttributes.BATTERY_LEVEL.equals(characteristic.getUuid().toString())) {
             int flag = characteristic.getProperties();
             int format = BluetoothGattCharacteristic.FORMAT_UINT8;
             if (value != null && value.length > 0) {
-               /* final StringBuilder stringBuilder = new StringBuilder(value.length);
-                for (byte byteChar : value) {
-                    stringBuilder.append(String.format("%02X", byteChar));
-                }*/
                 final int batLevel = (int) value[0];
                 Log.d(TAG, "Received battery level: " + batLevel);
                 intent.putExtra(EXTRA_DATA, String.valueOf(batLevel));
@@ -126,6 +121,7 @@ public class BLEService extends Service {
         } else {
             if (value != null && value.length > 0) {
                 final StringBuilder stringBuilder = new StringBuilder(value.length);
+                Log.d(TAG, "Received data: " + (int)value[0]);
                 for (byte byteChar : value) {
                     stringBuilder.append(String.format("%02X", byteChar));
                 }
@@ -233,6 +229,9 @@ public class BLEService extends Service {
             Log.w(TAG, "Bluetoothadapter not initialized");
             return;
         }
+        if (characteristic == null || data == null) {
+            Log.w(TAG, "Characteristic or data empty");
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Log.d(TAG, "writeCharacteristic returned: " + m_btGatt.writeCharacteristic(characteristic, data, type));
         }
@@ -243,4 +242,15 @@ public class BLEService extends Service {
         if (m_btGatt == null) return null;
         return m_btGatt.getServices();
     }
+
+    public BluetoothGattService getBluemanderService() {
+        if (m_btGatt == null) return null;
+        return m_btGatt.getService(UUID.fromString(BluemanderAttributes.BLUEMANDER_SERVICE));
+    }
+
+    public BluetoothGattCharacteristic getBatLevelCharacteristic() {
+        if (m_btGatt == null) return null;
+        return getBluemanderService().getCharacteristic(UUID.fromString(BluemanderAttributes.BATTERY_LEVEL));
+    }
+
 };
