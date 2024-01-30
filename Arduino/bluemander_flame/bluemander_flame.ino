@@ -38,15 +38,15 @@ class MyServerCallbacks: public BLEServerCallbacks {
 
 void calculateColor(uint8_t* battery, uint16_t* hue, uint8_t* colorValue) {
   if (*battery > 80) {
-    *hue = 21846;
+    *hue = 24000;
     *colorValue = 255;
     return;
   }
-  *hue = ((*battery-10)*21846)/80;
+  *hue = (*battery * 21846)/80;
   *colorValue = 255;
-  if (*battery <= 10) {
+  if (*battery <= 15) {
     *hue = 0;
-    *colorValue = 255 - (10-*battery)*20;
+    *colorValue = 255 - (15-*battery)*20;
   }
 }
 
@@ -66,8 +66,9 @@ class BatteryCallback : public BLECharacteristicCallbacks {
 void flicker(uint16_t* hue, uint8_t* colorValue) {
   uint8_t maxFlicker = min<uint8_t>(*colorValue, 55);
   uint8_t flicker = random(0, maxFlicker);
-  *hue -= flicker * 86;
-  if (*hue > 21846) *hue = 0; //unsigned int underflow repair
+  if (*hue > 21846) *hue -= flicker * 43;
+  else *hue -= flicker * 86;
+  if (*hue > 24000) *hue = 0; //unsigned int underflow repair 22000 = max green
   *colorValue -= flicker;
 }
 
